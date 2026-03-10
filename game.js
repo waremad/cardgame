@@ -52,6 +52,165 @@ function autoAdjustFontSize(element, maxFontSize) {
 }
 
 /**
+ * name用: 15文字以下は縮小、16文字以上就是改行
+ */
+function autoAdjustName(element) {
+    if (!element) return;
+    const text = element.innerText.trim();
+    if (!text) return;
+    
+    const maxWidth = element.clientWidth - 4;
+    const maxHeight = element.clientHeight;
+    
+    // 15文字以下は縮小のみ
+    if (text.length <= 15) {
+        let fontSize = 14;
+        while (fontSize > 6) {
+            const width = getTextWidth(text, `bold ${fontSize}px sans-serif`);
+            if (width <= maxWidth) break;
+            fontSize--;
+        }
+        element.style.fontSize = `${fontSize}px`;
+        element.style.lineHeight = '1.1';
+    } else {
+        // 16文字以上就是改行
+        element.style.whiteSpace = 'normal';
+        element.style.wordWrap = 'break-word';
+        
+        // 改行しながらフォントサイズも縮小
+        let fontSize = 14;
+        while (fontSize > 6) {
+            element.style.fontSize = `${fontSize}px`;
+            element.style.lineHeight = '1.1';
+            
+            // 改行なしで収まるか確認
+            const singleLineWidth = getTextWidth(text, `bold ${fontSize}px sans-serif`);
+            if (singleLineWidth <= maxWidth) {
+                // 1行で収まる
+                break;
+            }
+            
+            // 2行で収まるか確認
+            const halfLength = Math.ceil(text.length / 2);
+            const line1 = text.substring(0, halfLength);
+            const line2 = text.substring(halfLength);
+            const maxLineWidth = Math.max(
+                getTextWidth(line1, `bold ${fontSize}px sans-serif`),
+                getTextWidth(line2, `bold ${fontSize}px sans-serif`)
+            );
+            
+            // 2行でも高さ不足の場合はフォントサイズを落とす
+            const requiredHeight = fontSize * 2.2;
+            if (maxLineWidth <= maxWidth && requiredHeight <= maxHeight) {
+                // 2行で収まる
+                break;
+            }
+            fontSize--;
+        }
+    }
+}
+
+/**
+ * ruby用: 縮小のみ（改行なし）、nameより小さめ
+ */
+function autoAdjustRuby(element) {
+    if (!element) return;
+    const text = element.innerText.trim();
+    if (!text) return;
+    
+    const maxWidth = element.clientWidth - 4;
+    let fontSize = 9; // nameより小さめ
+    while (fontSize > 4) {
+        const width = getTextWidth(text, `${fontSize}px sans-serif`);
+        if (width <= maxWidth) break;
+        fontSize--;
+    }
+    element.style.fontSize = `${fontSize}px`;
+}
+
+/**
+ * text用: 改行しつつ、枠をはみ出ないよう縮小
+ */
+function autoAdjustText(element) {
+    if (!element) return;
+    const text = element.innerText.trim();
+    if (!text) return;
+    
+    const maxWidth = element.clientWidth - 4;
+    const maxHeight = element.clientHeight;
+    
+    let fontSize = 10;
+    let found = false;
+    
+    while (fontSize >= 6) {
+        element.style.fontSize = `${fontSize}px`;
+        element.style.lineHeight = '1.1';
+        
+        // テキストを分割して収まるか確認
+        const lines = [];
+        let currentLine = '';
+        
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            const testLine = currentLine + char;
+            const width = getTextWidth(testLine, `${fontSize}px sans-serif`);
+            
+            if (width > maxWidth) {
+                if (currentLine) {
+                    lines.push(currentLine);
+                    currentLine = char;
+                } else {
+                    // 1文字が収まらない
+                    break;
+                }
+            } else {
+                currentLine = testLine;
+            }
+        }
+        
+        if (currentLine) {
+            lines.push(currentLine);
+        }
+        
+        const requiredHeight = lines.length * fontSize * 1.2;
+        
+        if (lines.length > 0 && requiredHeight <= maxHeight) {
+            found = true;
+            break;
+        }
+        
+        fontSize--;
+    }
+    
+    if (!found) {
+        // 最小フォントサイズでも収まらない場合は切り詰め
+        element.style.fontSize = '6px';
+        element.style.lineHeight = '1.1';
+    }
+}
+
+/**
+ * number用: 4文字以上で横幅だけを縮小
+ */
+function autoAdjustNumber(element) {
+    if (!element) return;
+    const text = element.innerText.trim();
+    if (!text) return;
+    
+    const maxWidth = element.clientWidth;
+    
+    // 4文字以上の場合のみ横幅を縮小
+    if (text.length >= 4) {
+        const scale = maxWidth / getTextWidth(text, '900 1.6rem sans-serif');
+        const finalScale = Math.min(scale, 1) * 100;
+        element.style.transform = `scaleX(${finalScale / 100})`;
+        element.style.transformOrigin = 'center';
+    } else {
+        element.style.transform = '';
+    }
+}
+
+/**
  * 手札の重なりを最適計算（1〜15 枚、スクロール不要）
  */
 /**
@@ -166,8 +325,14 @@ function render() {
 
     // 6. フォント調整
     setTimeout(() => {
-        document.querySelectorAll('.card-ruby').forEach(el => autoAdjustFontSize(el, 10));
-        document.querySelectorAll('.card-name').forEach(el => autoAdjustFontSize(el, 14));
+        // ruby: 縮小のみ（改行なし）、nameより小さめ
+        document.querySelectorAll('.card-ruby').forEach(el => autoAdjustRuby(el));
+        // name: 15文字以下は縮小、16文字以上就是改行
+        document.querySelectorAll('.card-name').forEach(el => autoAdjustName(el));
+        // text: 改行しつつ、枠をはみ出ないよう縮小
+        document.querySelectorAll('.card-text').forEach(el => autoAdjustText(el));
+        // number: 4文字以上で横幅を縮小
+        document.querySelectorAll('.card-number').forEach(el => autoAdjustNumber(el));
     }, 0);
 }
 

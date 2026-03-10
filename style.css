@@ -1,5 +1,5 @@
 /* =========================================
-   8-Color Multi Card Game - 判定領域固定版
+   8-Color Multi Card Game - 振動防止版
    ========================================= */
 
 * {
@@ -120,19 +120,25 @@ body {
     position: relative;
     width: 100%;
     max-width: none;
-    height: 180px;
+    height: 200px;
     overflow-x: visible;
     overflow-y: visible;
 }
 
-/* ========== カード（★★ 判定領域固定 ★★）========== */
+/* ========== カード（★★ 振動防止 ★★）========== */
 .card {
     position: absolute;
     width: 160px;
     height: 110px;
     cursor: pointer;
     z-index: 1;
-    /* transform は使わない（判定が拡大されるため） */
+    transition: z-index 0s;
+}
+
+/* ホバー時は即座にz-indexを上げる */
+.card:hover {
+    z-index: 999 !important;
+    transition: z-index 0s;
 }
 
 .card-inner {
@@ -141,12 +147,14 @@ body {
     display: flex;
     border-radius: 12px;
     border: 2px solid #202020;
-    overflow: visible; /* 拡大時はみ出し許可 */
+    overflow: visible;
     background: #333;
     box-shadow: -4px 4px 12px rgba(0,0,0,0.5);
     pointer-events: auto;
     transition: transform 0.15s ease-out, box-shadow 0.15s;
     transform-origin: center bottom;
+    position: relative;
+    z-index: 1;
 }
 
 /* 出せるカードの強調 */
@@ -161,13 +169,13 @@ body {
     50% { box-shadow: 0 0 25px rgba(255,255,255,0.6); }
 }
 
-/* ★ ホバー時：.card-inner だけ拡大（判定は .card のまま）★ */
+/* ★ ホバー時：内側だけ拡大 ★ */
 .card:hover .card-inner {
     transform: translateY(-60px) scale(1.6);
-    z-index: 999;
     box-shadow: 0 20px 40px rgba(0,0,0,0.8);
 }
 
+/* 隣カードを少し薄く */
 .card:hover ~ .card .card-inner {
     opacity: 0.85;
 }
@@ -182,10 +190,9 @@ body {
     opacity: 0.7;
 }
 
-/* 出せないカードもホバーで拡大（判定は元のまま） */
+/* 出せないカードもホバーで拡大 */
 .card.disabled:hover .card-inner {
     transform: translateY(-60px) scale(1.6);
-    z-index: 999;
     filter: brightness(0.5) grayscale(0.8);
 }
 
@@ -274,7 +281,7 @@ body {
 }
 
 .card-ruby { height: 16px; font-size: 10px; }
-.card-name { height: 22px; font-weight: bold; font-size: 14px; }
+.card-name { height: 22px; font-weight: bold; font-size: 14px; word-wrap: break-word; overflow-wrap: break-word; white-space: normal; text-align: center; }
 .card-text {
     flex: 1;
     font-size: 10px;
@@ -415,7 +422,7 @@ button:disabled {
 }
 
 @media (max-width: 768px) {
-    #player-hand { height: 150px; }
+    #player-hand { height: 170px; }
     .card { width: 130px; height: 90px; }
     .controls { flex-wrap: wrap; justify-content: center; }
     button { flex: 1; min-width: 140px; }
@@ -427,5 +434,5 @@ button:disabled {
     .card-emoji { font-size: 1.5rem; }
     .card-name { font-size: 0.7rem; }
     .card-text { display: none; }
-    #player-hand { height: 120px; }
+    #player-hand { height: 140px; }
 }
