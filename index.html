@@ -3,67 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Card Game - Full Rules</title>
+    <title>8-Color Multi Card Game</title>
     <link rel="stylesheet" href="style.css">
-    <style>
-        /* 出せないカード：透明度を下げ、少し暗くする（色は残す） */
-        .card.disabled {
-            opacity: 0.35;
-            cursor: not-allowed;
-            transform: none !important;
-            filter: brightness(0.7);
-        }
-        /* 出せるカード：強調表示 */
-        .card.playable {
-            box-shadow: 0 0 15px #fff;
-            border: 2px solid #fff;
-            opacity: 1;
-            filter: brightness(1.1);
-        }
-        .message {
-            margin: 10px;
-            color: #f1c40f;
-            font-weight: bold;
-            min-height: 1.2em;
-        }
-        .controls {
-            display: flex;
-            gap: 10px;
-            margin-top: 20px;
-        }
-        button {
-            padding: 10px 20px;
-            font-weight: bold;
-            cursor: pointer;
-            border: none;
-            border-radius: 5px;
-        }
-        button:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-        }
-        #pass-btn { background-color: #e67e22; color: white; }
-        #draw-btn { background-color: #3498db; color: white; }
-    </style>
 </head>
 <body>
 
-    <div id="game-info">
-        <h2 id="turn-info">Player 1 の番</h2>
-        <div id="game-message" class="message"></div>
-    </div>
+    <div class="game-container">
+        <aside class="log-sidebar">
+            <div class="log-header">GAME LOG</div>
+            <div id="game-log" class="log-content"></div>
+        </aside>
 
-    <p>場札（同じ色、またはこの数字**以上**を出せます）</p>
-    <div id="center-pile"></div>
+        <main class="main-board">
+            <div id="game-info">
+                <h2 id="turn-info">Player 1 の番</h2>
+                <div id="game-message" class="message"></div>
+            </div>
 
-    <hr style="width: 80%; border: 0.5px solid #555;">
+            <p>場札</p>
+            <div id="center-pile"></div>
 
-    <p>あなたの手札</p>
-    <div id="player-hand"></div>
+            <hr style="width: 80%; border: 0.5px solid #444; margin: 20px 0;">
 
-    <div class="controls">
-        <button id="draw-btn" onclick="drawCard()">山札から1枚引く</button>
-        <button id="pass-btn" onclick="passTurn()">パスして交代</button>
+            <p>あなたの手札</p>
+            <div id="player-hand"></div>
+
+            <div class="controls">
+                <button id="draw-btn" onclick="drawCard()">山札から1枚引く</button>
+                <button id="pass-btn" onclick="passTurn()">パスして交代</button>
+            </div>
+        </main>
+
+        <aside class="sidebar">
+            <div id="deck-info" class="deck-count-container">
+                <div class="deck-label">DECK</div>
+                <div id="deck-remaining" class="deck-number">0</div>
+            </div>
+            <hr style="border: 0.5px solid #444; width: 100%;">
+            <div id="opponents-info"></div>
+        </aside>
     </div>
 
     <script src="cards.js"></script>

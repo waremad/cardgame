@@ -1,7 +1,7 @@
 let deck = [];
 let players = [];
 let currentPlayerIndex = 0;
-let centerCard = { color: 'gray', number: 0 }; 
+let centerCard = { colors: [], number: 0 }; 
 let discardPile = [];
 let passCount = 0; 
 let lastPlayerToPlay = null; 
@@ -12,6 +12,8 @@ const PLAYER_COUNT = 4;
 function initGame() {
     deck = createDeck();
     shuffle(deck);
+    discardPile = [];
+    document.getElementById('game-log').innerHTML = ''; 
     
     players = [];
     for (let i = 0; i < PLAYER_COUNT; i++) {
@@ -22,13 +24,22 @@ function initGame() {
         });
     }
     
-    centerCard = { color: 'gray', number: 0 };
+    centerCard = { colors: [], number: 0 }; 
     passCount = 0;
     lastPlayerToPlay = null;
     hasDrawnInTurn = false;
     
-    showMessage("ゲーム開始！同じ色か、場以上の数字を出せます。");
+    addLog("システム", "ゲーム開始！", "system");
     render();
+}
+
+function addLog(playerName, message, type) {
+    const logContent = document.getElementById('game-log');
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    entry.innerHTML = `<strong>${playerName}:</strong> ${message}`;
+    logContent.appendChild(entry);
+    logContent.scrollTop = logContent.scrollHeight; 
 }
 
 function shuffle(array) {
@@ -38,13 +49,29 @@ function shuffle(array) {
     }
 }
 
-// 出せるかどうかの判定関数
 function canPlay(card) {
-    // 自分が親（場がリセットされた直後）なら何でも出せる
-    if (centerCard.color === 'gray') return true;
-    
-    // 同じ色、または場以上の数字
-    return card.color === centerCard.color || card.number >= centerCard.number;
+    if (lastPlayerToPlay === null) return true;
+    if (card.number >= centerCard.number) return true;
+    const hasCommonColor = card.colors.some(c => centerCard.colors.includes(c));
+    if (hasCommonColor) return true;
+    return false;
+}
+
+function applyCardStyle(el, colors) {
+    if (colors.length === 0) {
+        el.style.background = "#555";
+    } else if (colors.length === 1) {
+        el.style.background = COLOR_MAP[colors[0]].code;
+    } else {
+        const sortedColors = [...colors].sort((a, b) => a - b);
+        const stops = sortedColors.map((cIndex, i) => {
+            const colorCode = COLOR_MAP[cIndex].code;
+            const start = (100 / sortedColors.length) * i;
+            const end = (100 / sortedColors.length) * (i + 1);
+            return `${colorCode} ${start}%, ${colorCode} ${end}%`;
+        });
+        el.style.background = `linear-gradient(135deg, ${stops.join(', ')})`;
+    }
 }
 
 function playCard(cardId) {
@@ -53,59 +80,80 @@ function playCard(cardId) {
     const card = player.hand[cardIndex];
 
     if (canPlay(card)) {
-        discardPile.push(centerCard); 
+        if (centerCard.colors.length > 0 || centerCard.number > 0) {
+            discardPile.push(centerCard);
+        }
+        
         centerCard = card; 
         player.hand.splice(cardIndex, 1); 
-        
         lastPlayerToPlay = currentPlayerIndex;
         passCount = 0; 
         
-        if (checkWin(player)) return;
+        addLog(player.name, `${card.number} を出しました (${card.colors.length}色持ち)`, "play");
         
-        showMessage(`${player.name} が ${card.color} の ${card.number} を出しました。`);
+        if (checkWin(player)) return;
         nextTurn();
     }
 }
 
 function drawCard() {
-    const player = players[currentPlayerIndex];
-    if (deck.length > 0) {
-        const newCard = deck.pop();
-        player.hand.push(newCard);
-        hasDrawnInTurn = true; 
-        showMessage("カードを引きました。出すかパスか選んでください。");
-        render(); 
-    } else {
-        hasDrawnInTurn = true;
-        showMessage("山札がないため、そのままパス可能です。");
-        render();
+    if (deck.length === 0) {
+        if (discardPile.length > 0) {
+            deck = [...discardPile];
+            discardPile = [];
+            shuffle(deck);
+            addLog("システム", "捨て札を山札に補充しました", "system");
+        } else {
+            hasDrawnInTurn = true;
+            addLog(players[currentPlayerIndex].name, "山札がなく引けませんでした", "system");
+            render();
+            return;
+        }
     }
+
+    const newCard = deck.pop();
+    players[currentPlayerIndex].hand.push(newCard);
+    hasDrawnInTurn = true; 
+    addLog(players[currentPlayerIndex].name, "カードを1枚引きました", "draw");
+    render(); 
 }
 
 function passTurn() {
     if (!hasDrawnInTurn) return;
+    
+    addLog(players[currentPlayerIndex].name, "パスしました", "pass");
 
-    passCount++;
-    showMessage(`${players[currentPlayerIndex].name} がパスしました。`);
-
-    // 自分以外の全員がパスした場合（他3名など）
-    if (passCount >= PLAYER_COUNT - 1 && lastPlayerToPlay !== null) {
-        resetField();
+    // 誰かがカードを出している状態（場が進行中）の場合
+    if (lastPlayerToPlay !== null) {
+        passCount++;
+        // 自分以外全員がパスしたなら、最後に出した人が親になる
+        if (passCount >= PLAYER_COUNT - 1) {
+            resetField();
+            return;
+        }
     } else {
-        nextTurn();
+        // 場が空の状態でのパスは、単に次の人に親の権利が移るだけ（passCountは増やさない）
+        passCount = 0;
     }
+
+    nextTurn();
 }
 
 function resetField() {
-    discardPile.push(centerCard);
-    centerCard = { color: 'gray', number: 0 }; 
+    // 場に出ているカードを捨て札へ
+    if (centerCard.colors.length > 0 || centerCard.number > 0) {
+        discardPile.push(centerCard);
+    }
+    centerCard = { colors: [], number: 0 }; 
     passCount = 0;
     
-    // 最後に出したプレイヤーの番にする
-    currentPlayerIndex = lastPlayerToPlay;
-    lastPlayerToPlay = null;
+    // 最後に出した人を次の手番にする
+    if (lastPlayerToPlay !== null) {
+        currentPlayerIndex = lastPlayerToPlay;
+    }
     
-    showMessage("場が流れました。あなたの番です。");
+    lastPlayerToPlay = null; // 親フラグをリセット
+    addLog("システム", "場が流れました。新しい親の番です", "system");
     hasDrawnInTurn = false;
     render();
 }
@@ -118,6 +166,7 @@ function nextTurn() {
 
 function checkWin(player) {
     if (player.hand.length === 0) {
+        addLog("システム", `${player.name} の勝利！`, "system");
         alert(`${player.name} の勝利です！`);
         initGame();
         return true;
@@ -125,47 +174,47 @@ function checkWin(player) {
     return false;
 }
 
-function showMessage(msg) {
-    const msgEl = document.getElementById('game-message');
-    msgEl.innerText = msg;
-}
-
 function render() {
-    const player = players[currentPlayerIndex];
-    document.getElementById('turn-info').innerText = `${player.name} の番です`;
-    
+    const currentPlayer = players[currentPlayerIndex];
+    document.getElementById('turn-info').innerText = `${currentPlayer.name} の番です`;
+    document.getElementById('deck-remaining').innerText = deck.length;
+
+    const opponentsEl = document.getElementById('opponents-info');
+    opponentsEl.innerHTML = '';
+    players.forEach((p, index) => {
+        const pEl = document.createElement('div');
+        pEl.className = `opponent-card ${index === currentPlayerIndex ? 'active-turn' : ''}`;
+        pEl.innerHTML = `
+            <div class="opponent-name">${p.name}</div>
+            <div class="opponent-count">${p.hand.length}枚</div>
+        `;
+        opponentsEl.appendChild(pEl);
+    });
+
     const centerEl = document.getElementById('center-pile');
-    centerEl.innerHTML = `<div class="card ${centerCard.color}">${centerCard.number}</div>`;
+    centerEl.innerHTML = '';
+    const cCardEl = document.createElement('div');
+    cCardEl.className = 'card';
+    cCardEl.innerHTML = `<span class="card-number">${centerCard.number}</span>`;
+    applyCardStyle(cCardEl, centerCard.colors);
+    centerEl.appendChild(cCardEl);
 
     const handEl = document.getElementById('player-hand');
     handEl.innerHTML = '';
-    
-    player.hand.forEach(card => {
+    currentPlayer.hand.forEach(card => {
         const cardEl = document.createElement('div');
         const isPlayable = canPlay(card);
-        
-        cardEl.className = `card ${card.color} ${isPlayable ? 'playable' : 'disabled'}`;
-        cardEl.innerText = card.number;
-
-        if (isPlayable) {
-            cardEl.onclick = () => playCard(card.id);
-        }
+        cardEl.className = `card ${isPlayable ? 'playable' : 'disabled'}`;
+        cardEl.innerHTML = `<span class="card-number">${card.number}</span>`;
+        applyCardStyle(cardEl, card.colors);
+        if (isPlayable) cardEl.onclick = () => playCard(card.id);
         handEl.appendChild(cardEl);
     });
 
     const drawBtn = document.getElementById('draw-btn');
     const passBtn = document.getElementById('pass-btn');
-
-    // 1ターンに1回だけ引ける
     drawBtn.disabled = hasDrawnInTurn;
-    // 引いた後のみパスできる
     passBtn.disabled = !hasDrawnInTurn;
-
-    // 自分が親（場が0）のときはパス・ドロー不可（必ず出す）
-    if (lastPlayerToPlay === null || lastPlayerToPlay === currentPlayerIndex) {
-        passBtn.disabled = true;
-        drawBtn.disabled = true;
-    }
 }
 
 window.onload = initGame;
