@@ -48,5 +48,15 @@
     "effect": null,
     "text": "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやいゆえよらりるれろわいんえをあいうえおかきくけこさしすせそたちつてと",
     "image": "images/shield.png"
+  },
+  {
+    "id": 6,
+    "name": "あ",
+    "ruby": "あ",
+    "number": 1234567890,
+    "colors": [2,5],
+    "effect": null,
+    "text": "あ",
+    "image": "images/shield.png"
   }
 ]

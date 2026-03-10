@@ -190,7 +190,7 @@ function autoAdjustText(element) {
 }
 
 /**
- * number用: 4文字以上で横幅だけを縮小
+ * number用: 4文字以上で横幅を3文字分幅に縮小
  */
 function autoAdjustNumber(element) {
     if (!element) return;
@@ -199,11 +199,13 @@ function autoAdjustNumber(element) {
     
     const maxWidth = element.clientWidth;
     
-    // 4文字以上の場合のみ横幅を縮小
+    // 4文字以上の場合のみ横幅を3文字分幅に縮小
     if (text.length >= 4) {
-        const scale = maxWidth / getTextWidth(text, '900 1.6rem sans-serif');
-        const finalScale = Math.min(scale, 1) * 100;
-        element.style.transform = `scaleX(${finalScale / 100})`;
+        // 3文字分の幅を基準にする
+        const threeCharWidth = getTextWidth(text.substring(0, 3), '900 1.6rem sans-serif');
+        const targetScale = threeCharWidth / getTextWidth(text, '900 1.6rem sans-serif');
+        const finalScale = Math.min(targetScale, 1);
+        element.style.transform = `scaleX(${finalScale})`;
         element.style.transformOrigin = 'center';
     } else {
         element.style.transform = '';
