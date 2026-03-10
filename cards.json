@@ -1,0 +1,32 @@
+[
+  {
+    "id": 1,
+    "name": "フツーのカード",
+    "ruby": "",
+    "number": 5,
+    "colors": [2],
+    "effect": null,
+    "text": "標準的なカード",
+    "image": "images/sword.png"
+  },
+  {
+    "id": 2,
+    "name": "混沌の渦",
+    "ruby": "カオス・ボルテックス",
+    "number": 10,
+    "colors": [2, 3, 6],
+    "effect": "skip",
+    "text": "多色の力で相手を飛ばす",
+    "image": "images/vortex.png"
+  },
+  {
+    "id": 3,
+    "name": "透明な盾",
+    "ruby": "クリア・シールド",
+    "number": 0,
+    "colors": [],
+    "effect": "reverse",
+    "text": "色を持たない不思議な盾",
+    "image": "images/shield.png"
+  }
+]

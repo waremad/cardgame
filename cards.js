@@ -1,4 +1,3 @@
-// 指定された順序で色を定義 (1.黒 2.白 3.赤 4.青 5.黄 6.緑 7.紫 8.橙)
 const COLOR_MAP = {
     0: { name: 'black',  code: '#202020' },
     1: { name: 'white',  code: '#ffffff' },
@@ -13,44 +12,33 @@ const COLOR_MAP = {
 function createDeck() {
     let deck = [];
     let id = 0;
-    
-    // --- 1. 通常のランダムデッキ生成 ---
-    for (let num = 0; num <= 9; num++) {
-        for (let i = 0; i < 4; i++) {
-            const colorCount = Math.floor(Math.random() * 3) + 1; 
-            const allIndices = Object.keys(COLOR_MAP).map(Number);
-            // ランダムに選んだあと、数値順(指定の並び順)にソート
-            const selectedColors = allIndices
-                .sort(() => 0.5 - Math.random())
-                .slice(0, colorCount)
-                .sort((a, b) => a - b);
+    const effectData = {
+        "skip": { name: "跳過", ruby: "スキップ", text: "一人飛ばす", img: "⏭️" },
+        "draw2": { name: "二枚拾", ruby: "ドローツー", text: "二枚引く", img: "➕2️⃣" },
+        "reverse": { name: "反転", ruby: "リバース", text: "順序逆転", img: "🔄" },
+        null: { name: "通常札", ruby: "つうじょう", text: "効果なし", img: "🃏" }
+    };
+    const effectKeys = [null, null, null, "skip", "draw2", "reverse"];
 
-            deck.push({
-                id: id++,
-                number: num,
-                colors: selectedColors
-            });
-        }
+    for (let i = 0; i < 100; i++) {
+        const num = Math.floor(Math.random() * 21) - 5; 
+        const colorCount = Math.floor(Math.random() * 4);
+        const selectedColors = Object.keys(COLOR_MAP).map(Number)
+            .sort(() => 0.5 - Math.random()).slice(0, colorCount).sort((a, b) => a - b);
+        
+        const effectKey = effectKeys[Math.floor(Math.random() * effectKeys.length)];
+        const info = effectData[effectKey];
+
+        deck.push({
+            id: id++,
+            name: info.name,
+            ruby: info.ruby,
+            number: num,
+            colors: selectedColors,
+            effect: effectKey,
+            text: info.text,
+            image: info.img
+        });
     }
-
-    // --- 2. 特定の色数（0〜8色）のカードを追加 ---
-    for (let count = 0; count <= 8; count++) {
-        for (let i = 0; i < 5; i++) {
-            const num = Math.floor(Math.random() * 10);
-            const allIndices = Object.keys(COLOR_MAP).map(Number);
-            // 指定数選んでから、数値順にソート
-            const selectedColors = allIndices
-                .sort(() => 0.5 - Math.random())
-                .slice(0, count)
-                .sort((a, b) => a - b);
-
-            deck.push({
-                id: id++,
-                number: num,
-                colors: selectedColors
-            });
-        }
-    }
-
     return deck;
 }

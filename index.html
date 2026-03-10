@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>8-Color Multi Card Game</title>
+    <title>8-Color Multi Card Game - Refined</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,12 +21,16 @@
             </div>
 
             <p>場札</p>
-            <div id="center-pile"></div>
+            <div id="center-pile-container">
+                <div id="center-pile"></div>
+            </div>
 
-            <hr style="width: 80%; border: 0.5px solid #444; margin: 20px 0;">
+            <hr class="divider">
 
             <p>あなたの手札</p>
-            <div id="player-hand"></div>
+            <div id="hand-wrapper">
+                <div id="player-hand"></div>
+            </div>
 
             <div class="controls">
                 <button id="draw-btn" onclick="drawCard()">山札から1枚引く</button>
@@ -39,8 +43,13 @@
                 <div class="deck-label">DECK</div>
                 <div id="deck-remaining" class="deck-number">0</div>
             </div>
-            <hr style="border: 0.5px solid #444; width: 100%;">
-            <div id="opponents-info"></div>
+            
+            <hr class="divider-small">
+            
+            <div class="player-list-wrapper">
+                <div id="direction-arrow" class="direction-arrow">↓</div>
+                <div id="opponents-info" class="opponents-list"></div>
+            </div>
         </aside>
     </div>
 
