@@ -7,7 +7,7 @@
     "colors": [2],
     "effect": null,
     "text": "標準的なカード",
-    "image": "images/sword.png"
+    "image": "images/123.png"
   },
   {
     "id": 2,
@@ -17,7 +17,7 @@
     "colors": [2, 3, 6],
     "effect": "skip",
     "text": "多色の力で相手を飛ばす",
-    "image": "images/vortex.png"
+    "image": "images/24928.jpg"
   },
   {
     "id": 3,
@@ -47,7 +47,7 @@
     "colors": [],
     "effect": null,
     "text": "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやいゆえよらりるれろわいんえをあいうえおかきくけこさしすせそたちつてと",
-    "image": "images/shield.png"
+    "image": "images/shield.webp"
   },
   {
     "id": 6,
@@ -57,6 +57,6 @@
     "colors": [2,5],
     "effect": null,
     "text": "あ",
-    "image": "images/shield.png"
+    "image": "images/test.png"
   }
 ]
