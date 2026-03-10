@@ -3,57 +3,59 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>8-Color Multi Card Game - Refined</title>
+    <title>8-Color Multi Card Game</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
     <div class="game-container">
+        <!-- 左：ログ -->
         <aside class="log-sidebar">
             <div class="log-header">GAME LOG</div>
             <div id="game-log" class="log-content"></div>
         </aside>
 
+        <!-- 中央：ゲームボード -->
         <main class="main-board">
             <div id="game-info">
                 <h2 id="turn-info">Player 1 の番</h2>
                 <div id="game-message" class="message"></div>
             </div>
 
-            <p>場札</p>
+            <p class="section-label">場札</p>
             <div id="center-pile-container">
                 <div id="center-pile"></div>
             </div>
 
             <hr class="divider">
 
-            <p>あなたの手札</p>
+            <p class="section-label">あなたの手札</p>
+            <!-- 手札コンテナ：幅制限なし -->
             <div id="hand-wrapper">
                 <div id="player-hand"></div>
             </div>
 
             <div class="controls">
-                <button id="draw-btn" onclick="drawCard()">山札から1枚引く</button>
+                <button id="draw-btn" onclick="drawCard()">山札から 1 枚引く</button>
                 <button id="pass-btn" onclick="passTurn()">パスして交代</button>
             </div>
         </main>
 
+        <!-- 右：サイドバー -->
         <aside class="sidebar">
             <div id="deck-info" class="deck-count-container">
                 <div class="deck-label">DECK</div>
                 <div id="deck-remaining" class="deck-number">0</div>
             </div>
-            
+
             <hr class="divider-small">
-            
-            <div class="player-list-wrapper">
-                <div id="direction-arrow" class="direction-arrow">↓</div>
+
+            <div class="player-area-flex">
                 <div id="opponents-info" class="opponents-list"></div>
+                <div id="direction-arrow-container" class="direction-arrow-container"></div>
             </div>
         </aside>
     </div>
 
-    <script src="cards.js"></script>
     <script src="game.js"></script>
 </body>
 </html>

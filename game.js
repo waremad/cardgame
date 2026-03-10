@@ -1,5 +1,5 @@
 /**
- * game.js - ボタン制御・強調表示版
+ * game.js - 数字円カラー・手札最適化版
  */
 
 if (typeof COLOR_MAP === 'undefined') {
@@ -20,12 +20,15 @@ let players = [];
 let currentPlayerIndex = 0;
 let centerCard = null;
 let discardPile = [];
-let passCount = 0; 
-let lastPlayerToPlay = null; 
-let hasDrawnInTurn = false;   
+let passCount = 0;
+let lastPlayerToPlay = null;
+let hasDrawnInTurn = false;
 let isReversed = false;
 
 const PLAYER_COUNT = 4;
+const CARD_WIDTH = 160;
+const CARD_HEIGHT = 110;
+const MAX_HAND_SIZE = 15;
 
 function getTextWidth(text, font) {
     const canvas = getTextWidth.canvas || (getTextWidth.canvas = document.createElement("canvas"));
@@ -48,16 +51,161 @@ function autoAdjustFontSize(element, maxFontSize) {
     element.style.fontSize = `${fontSize}px`;
 }
 
+/**
+ * 手札の重なりを最適計算（1〜15 枚、スクロール不要）
+ */
+/**
+ * 手札の重なりを最適計算（1〜15 枚、スクロール不要）
+ */
+function calculateOptimalOverlap(handSize, containerWidth) {
+    if (handSize <= 1) return 0;
+    
+    // 15 枚でも収まるように計算
+    const minVisibleWidth = 40; // 最小でも見える幅
+    const maxOverlap = -(CARD_WIDTH - minVisibleWidth); // -120px
+    
+    // 必要な総幅
+    const totalWidthNeeded = CARD_WIDTH + (handSize - 1) * (CARD_WIDTH + maxOverlap);
+    
+    if (totalWidthNeeded <= containerWidth) {
+        // 15 枚でも収まる場合は、もう少し間隔を広げる
+        const idealOverlap = (containerWidth - CARD_WIDTH) / (handSize - 1) - CARD_WIDTH;
+        return Math.min(idealOverlap, -20); // -20px が最大（重ならない）
+    } else {
+        // ぎりぎり収める
+        return maxOverlap;
+    }
+}
+
+function render() {
+    const cp = players[currentPlayerIndex];
+    if (!cp) return;
+
+    // 1. プレイヤー情報
+    const oppEl = document.getElementById('opponents-info');
+    if (oppEl) {
+        oppEl.innerHTML = '';
+        players.forEach((p, idx) => {
+            const isActive = (idx === currentPlayerIndex);
+            const pEl = document.createElement('div');
+            pEl.className = `opponent-card ${isActive ? 'active-turn' : ''}`;
+            const arrow = isReversed ? "↑" : "↓";
+            pEl.innerHTML = `<div>${p.name} <small>(${p.hand.length}枚)</small></div>${isActive ? `<span class="turn-arrow">${arrow}</span>` : ''}`;
+            oppEl.appendChild(pEl);
+        });
+    }
+
+    // 2. 方向矢印
+    const arrowContainer = document.getElementById('direction-arrow-container');
+    if (arrowContainer) {
+        arrowContainer.innerHTML = isReversed ? '↑↑↑' : '↓↓↓';
+    }
+
+    // 3. 場札
+    const centerEl = document.getElementById('center-pile');
+    if (centerEl) {
+        centerEl.innerHTML = '';
+        const cCardEl = document.createElement('div');
+        cCardEl.className = 'card';
+        cCardEl.style.position = 'relative';
+        cCardEl.innerHTML = createCardHTML(centerCard);
+        applyStyleToElement(cCardEl, centerCard.colors);
+        centerEl.appendChild(cCardEl);
+    }
+
+    // 4. 手札（最適化レイアウト）
+    const handEl = document.getElementById('player-hand');
+    if (handEl) {
+        handEl.innerHTML = '';
+        const handSize = cp.hand.length;
+        
+        const mainBoard = document.querySelector('.main-board');
+        const containerWidth = mainBoard ? mainBoard.clientWidth - 40 : window.innerWidth * 0.85;
+        
+        // 重なりを最適計算（1〜15 枚、スクロール不要）
+        const overlap = calculateOptimalOverlap(handSize, containerWidth);
+        
+        // 横スクロールは常に無効
+        handEl.classList.remove('scroll-enabled');
+        handEl.style.width = '100%';
+        handEl.style.overflowX = 'visible';
+
+        if (handSize === 0) {
+            handEl.innerHTML = '<div style="color:#666;text-align:center;padding-top:50px;font-size:1.2rem">手札なし</div>';
+        } else {
+            // 中央揃え計算
+            const totalHandWidth = CARD_WIDTH + (handSize - 1) * (CARD_WIDTH + overlap);
+            const offset = Math.max(0, (containerWidth - totalHandWidth) / 2);
+
+            cp.hand.forEach((card, idx) => {
+                const cardEl = document.createElement('div');
+                const playable = canPlay(card);
+                cardEl.className = `card ${playable ? 'playable' : 'disabled'}`;
+                cardEl.style.left = `${offset + idx * (CARD_WIDTH + overlap)}px`;
+                cardEl.style.zIndex = idx + 1;
+                cardEl.innerHTML = createCardHTML(card);
+                applyStyleToElement(cardEl, card.colors);
+                cardEl.onclick = () => { 
+                    if (playable) playCard(card.id); 
+                };
+                handEl.appendChild(cardEl);
+            });
+        }
+    }
+
+    // 5. ボタン
+    const drawBtn = document.getElementById('draw-btn');
+    const passBtn = document.getElementById('pass-btn');
+    if (drawBtn) drawBtn.disabled = hasDrawnInTurn;
+    if (passBtn) passBtn.disabled = !hasDrawnInTurn;
+    
+    const deckEl = document.getElementById('deck-remaining');
+    const turnEl = document.getElementById('turn-info');
+    if (deckEl) deckEl.innerText = deck.length;
+    if (turnEl) turnEl.innerText = `${cp.name} の番`;
+
+    // 6. フォント調整
+    setTimeout(() => {
+        document.querySelectorAll('.card-ruby').forEach(el => autoAdjustFontSize(el, 10));
+        document.querySelectorAll('.card-name').forEach(el => autoAdjustFontSize(el, 14));
+    }, 0);
+}
+
+function createCardHTML(card) {
+    if (!card) return '';
+    const isFilePath = (card.image && (card.image.includes('.') || card.image.includes('/')));
+    const imageHTML = isFilePath
+        ? `<img src="${card.image}" class="card-img-file" onerror="this.style.display='none'">`
+        : `<span class="card-emoji">${card.image || '🃏'}</span>`;
+    
+    return `
+        <div class="card-inner">
+            <div class="card-left">
+                <div class="card-number-wrapper">
+                    <div class="card-number-circle"><span class="card-number">${card.number}</span></div>
+                </div>
+                <div class="card-image-container">${imageHTML}</div>
+            </div>
+            <div class="card-right">
+                <div class="info-box card-ruby">${card.ruby || ''}</div>
+                <div class="info-box card-name">${card.name || ''}</div>
+                <div class="info-box card-text">${card.text || ''}</div>
+            </div>
+        </div>
+    `;
+}
+
 async function initGame() {
     try {
         const response = await fetch('cards.json');
         const cardDatabase = await response.json();
         deck = [];
         let idCounter = 1;
-        while (deck.length < 30) {
+        const minDeckSize = PLAYER_COUNT * 20 + 20;
+        while (deck.length < minDeckSize) {
             for (const template of cardDatabase) {
                 deck.push({ ...template, id: idCounter++ });
-                if (deck.length >= 30) break;
+                if (deck.length >= minDeckSize) break;
             }
         }
         shuffle(deck);
@@ -72,10 +220,13 @@ async function initGame() {
         currentPlayerIndex = 0;
         isReversed = false;
         const logEl = document.getElementById('game-log');
-        if(logEl) logEl.innerHTML = ''; 
+        if (logEl) logEl.innerHTML = '';
         addLog("システム", "ゲームを開始しました", "system");
         render();
-    } catch (e) { console.error(e); }
+    } catch (e) {
+        console.error("初期化エラー:", e);
+        alert("ゲームの読み込みに失敗しました。");
+    }
 }
 
 function shuffle(array) {
@@ -97,13 +248,17 @@ function playCard(cardId) {
     const card = player.hand[idx];
     if (canPlay(card)) {
         discardPile.push(centerCard);
-        centerCard = card; 
-        player.hand.splice(idx, 1); 
+        centerCard = card;
+        player.hand.splice(idx, 1);
         lastPlayerToPlay = currentPlayerIndex;
-        passCount = 0; 
-        addLog(player.name, `${card.name}`, "play");
+        passCount = 0;
+        addLog(player.name, `${card.name} をプレイ`, "play");
         if (card.effect) applyEffect(card.effect);
-        if (player.hand.length === 0) { alert(`${player.name} の勝利！`); initGame(); return; }
+        if (player.hand.length === 0) {
+            alert(`${player.name} の勝利！`);
+            setTimeout(initGame, 1000);
+            return;
+        }
         currentPlayerIndex = getNextIndex();
         hasDrawnInTurn = false;
         render();
@@ -119,32 +274,48 @@ function canPlay(card) {
 
 function applyEffect(effect) {
     switch (effect) {
-        case "skip": addLog("効果", "スキップ", "system"); currentPlayerIndex = getNextIndex(); break;
+        case "skip":
+            addLog("効果", "次のプレイヤーをスキップ", "system");
+            currentPlayerIndex = getNextIndex();
+            break;
         case "draw2":
             let target = getNextIndex();
-            addLog("効果", `${players[target].name} +2枚`, "system");
-            for(let i=0; i<2; i++) executeDraw(target);
+            addLog("効果", `${players[target].name} が 2 枚引く`, "system");
+            for (let i = 0; i < 2; i++) executeDraw(target);
             break;
-        case "reverse": isReversed = !isReversed; addLog("効果", "反転", "system"); break;
+        case "reverse":
+            isReversed = !isReversed;
+            addLog("効果", "ターン順序が反転", "system");
+            break;
     }
 }
 
 function executeDraw(pIdx) {
     if (deck.length === 0 && discardPile.length > 0) {
-        deck = [...discardPile]; discardPile = []; shuffle(deck);
+        deck = [...discardPile];
+        discardPile = [];
+        shuffle(deck);
+        addLog("システム", "山札をシャッフル", "system");
     }
-    if (deck.length > 0) players[pIdx].hand.push(deck.pop());
+    if (deck.length > 0) {
+        const card = deck.pop();
+        players[pIdx].hand.push(card);
+        return card;
+    }
+    return null;
 }
 
 function drawCard() {
-    executeDraw(currentPlayerIndex);
-    hasDrawnInTurn = true;
-    addLog(players[currentPlayerIndex].name, "引く", "draw");
+    if (hasDrawnInTurn) return;
+    const drawn = executeDraw(currentPlayerIndex);
+    if (drawn) {
+        hasDrawnInTurn = true;
+        addLog(players[currentPlayerIndex].name, "1 枚引いた", "draw");
+    }
     render();
 }
 
 function passTurn() {
-    // ドローしていない場合はパスできない
     if (!hasDrawnInTurn) return;
     addLog(players[currentPlayerIndex].name, "パス", "pass");
     if (lastPlayerToPlay !== null && ++passCount >= PLAYER_COUNT - 1) {
@@ -157,18 +328,18 @@ function passTurn() {
 }
 
 function resetField() {
-    centerCard = { id: 0, colors: [], number: 0, name: "流場", ruby: "ながれば", text: "リセット", image: "🌊" };
+    centerCard = { id: 0, colors: [], number: 0, name: "流場", ruby: "ながれば", text: "場リセット", image: "🌊" };
     passCount = 0;
     if (lastPlayerToPlay !== null) currentPlayerIndex = lastPlayerToPlay;
     lastPlayerToPlay = null;
     hasDrawnInTurn = false;
-    addLog("システム", "リセット", "system");
+    addLog("システム", "場をリセット", "system");
     render();
 }
 
 function addLog(pName, msg, type) {
     const log = document.getElementById('game-log');
-    if(!log) return;
+    if (!log) return;
     const entry = document.createElement('div');
     entry.className = `log-entry ${type}`;
     entry.innerHTML = `<strong>${pName}:</strong> ${msg}`;
@@ -176,91 +347,48 @@ function addLog(pName, msg, type) {
     log.scrollTop = log.scrollHeight;
 }
 
+/**
+ * ★★ 修正：カードと数字円の両方に色を適用 ★★
+ */
 function applyStyleToElement(el, colors) {
     if (!el) return;
+    
     const inner = el.querySelector('.card-inner');
-    if (!inner) return;
-
+    const numberCircle = el.querySelector('.card-number-circle');
+    
+    if (!inner || !numberCircle) return;
+    
     el.classList.remove('is-transparent');
+    
     if (!colors || colors.length === 0) {
+        // 透明カード
         el.classList.add('is-transparent');
         inner.style.background = "";
+        numberCircle.style.background = "";
+        numberCircle.classList.add('is-transparent');
     } else if (colors.length === 1) {
-        inner.style.background = COLOR_MAP[colors[0]].code;
+        // 単色
+        const colorCode = COLOR_MAP[colors[0]].code;
+        inner.style.background = colorCode;
+        numberCircle.style.background = colorCode;
+        numberCircle.classList.remove('is-transparent');
     } else {
-        const stops = colors.map((c, i) => `${COLOR_MAP[c].code} ${(100/colors.length)*i}%, ${COLOR_MAP[c].code} ${(100/colors.length)*(i+1)}%`);
-        inner.style.background = `linear-gradient(135deg, ${stops.join(', ')})`;
+        // 複数色：グラデーション
+        const stops = colors.map((c, i) => {
+            const start = (100 / colors.length) * i;
+            const end = (100 / colors.length) * (i + 1);
+            return `${COLOR_MAP[c].code} ${start}%, ${COLOR_MAP[c].code} ${end}%`;
+        });
+        const gradient = `linear-gradient(135deg, ${stops.join(', ')})`;
+        inner.style.background = gradient;
+        numberCircle.style.background = gradient;
+        numberCircle.classList.remove('is-transparent');
     }
 }
 
-function createCardHTML(card) {
-    const isFilePath = (card.image && (card.image.includes('.') || card.image.includes('/')));
-    const imageHTML = isFilePath 
-        ? `<img src="${card.image}" class="card-img-file" onerror="this.style.display='none'">` 
-        : `<span class="card-emoji">${card.image || ""}</span>`;
-    return `
-        <div class="card-inner">
-            <div class="card-left">
-                <div class="card-number-wrapper"><div class="card-number-circle"><span class="card-number">${card.number}</span></div></div>
-                <div class="card-image-container">${imageHTML}</div>
-            </div>
-            <div class="card-right">
-                <div class="info-box card-ruby">${card.ruby || ""}</div>
-                <div class="info-box card-name">${card.name || ""}</div>
-                <div class="info-box card-text">${card.text || ""}</div>
-            </div>
-        </div>
-    `;
-}
-
-function render() {
-    const cp = players[currentPlayerIndex];
-    if (!cp) return;
-
-    const oppEl = document.getElementById('opponents-info');
-    oppEl.innerHTML = '';
-    players.forEach((p, idx) => {
-        const isActive = (idx === currentPlayerIndex);
-        const pEl = document.createElement('div');
-        pEl.className = `opponent-card ${isActive ? 'active-turn' : ''}`;
-        const arrowChar = isReversed ? "↑" : "↓";
-        const arrowHTML = isActive ? `<span class="turn-arrow">${arrowChar}</span>` : "";
-        pEl.innerHTML = `<div>${p.name} (${p.hand.length}枚)</div>${arrowHTML}`;
-        oppEl.appendChild(pEl);
-    });
-
-    const centerEl = document.getElementById('center-pile');
-    centerEl.innerHTML = '';
-    const cCardEl = document.createElement('div');
-    cCardEl.className = 'card';
-    cCardEl.innerHTML = createCardHTML(centerCard);
-    applyStyleToElement(cCardEl, centerCard.colors);
-    applyStyleToElement(cCardEl.querySelector('.card-number-circle'), centerCard.colors);
-    centerEl.appendChild(cCardEl);
-
-    const handEl = document.getElementById('player-hand');
-    handEl.innerHTML = '';
-    const size = cp.hand.length;
-    const overlap = size > 12 ? -100 : (size > 8 ? -85 : -70);
-    cp.hand.forEach((card, idx) => {
-        const cardEl = document.createElement('div');
-        const playable = canPlay(card);
-        cardEl.className = `card ${playable ? 'playable' : 'disabled'}`;
-        cardEl.style.marginRight = idx === size - 1 ? "0" : `${overlap}px`;
-        cardEl.style.zIndex = idx;
-        cardEl.innerHTML = createCardHTML(card);
-        applyStyleToElement(cardEl, card.colors);
-        applyStyleToElement(cardEl.querySelector('.card-number-circle'), card.colors);
-        cardEl.onclick = () => { if(playable) playCard(card.id); };
-        handEl.appendChild(cardEl);
-    });
-
-    // 【修正】ドローボタンとパスボタンの制御
-    document.getElementById('draw-btn').disabled = hasDrawnInTurn;
-    document.getElementById('pass-btn').disabled = !hasDrawnInTurn;
-
-    document.querySelectorAll('.card-ruby').forEach(el => autoAdjustFontSize(el, 10));
-    document.querySelectorAll('.card-name').forEach(el => autoAdjustFontSize(el, 14));
-}
+window.addEventListener('resize', () => {
+    if (window._resizeTimer) clearTimeout(window._resizeTimer);
+    window._resizeTimer = setTimeout(render, 150);
+});
 
 window.onload = initGame;
